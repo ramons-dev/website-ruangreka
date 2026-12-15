@@ -1,0 +1,6 @@
+{
+  "name": "RUANG REKA",
+  "description": "One Workspace. Every Progress. Integrated operational management platform connecting office and field teams for construction, renovation, architecture, and interior design companies.",
+  "requestFramePermissions": ["geolocation", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,1101 @@
+# RUANG REKA — TECHNICAL MASTER DOCUMENT & IMPLEMENTATION SPECIFICATION
+
+Anda bertindak sebagai Senior Software Architect, Technical Product Manager, Database Engineer, dan Technical Lead.
+
+Tugas Anda adalah menyusun dan menerapkan spesifikasi teknis lengkap untuk produk RUANG REKA.
+
+Dokumen ini merupakan sumber acuan teknis utama (Single Source of Truth) bagi pengembangan aplikasi.
+
+Jangan hanya membuat dokumentasi konseptual. Spesifikasi harus cukup jelas untuk diterjemahkan menjadi kode, database, workflow, API, UI, dan automated tests.
+
+Jika sudah terdapat repository atau aplikasi yang sedang dikembangkan, audit implementasi aktual terlebih dahulu. Jangan menganggap seluruh fitur sudah tersedia hanya karena tercantum dalam dokumen ini.
+
+---
+
+# PART 1 — PRODUCT DEFINITION
+
+## 1.1 Product Identity
+
+Product Name: RUANG REKA
+
+Category: Project & Workspace Management System.
+
+Tagline: One Workspace. Every Progress.
+
+Target business:
+- Construction.
+- Renovation.
+- Architecture.
+- Interior Design.
+- Design & Build.
+- Project-based companies.
+
+## 1.2 Core Product Objective
+
+Ruang Reka merupakan platform operasional terintegrasi yang menghubungkan tim Office dengan tim Lapangan.
+
+Tujuan sistem:
+
+1. Mengurangi fragmentasi informasi operasional.
+2. Menyatukan data proyek dan karyawan.
+3. Mengelola absensi secara terstruktur.
+4. Memastikan material dapat ditelusuri.
+5. Mendokumentasikan progres pekerjaan.
+6. Mengelola tugas dan deadline.
+7. Membuat approval lebih terkontrol.
+8. Menyediakan informasi operasional yang dapat digunakan untuk mengambil keputusan.
+
+## 1.3 Problems to Solve
+
+Sistem harus menyelesaikan masalah berikut:
+
+- Absensi tersebar dan sulit direkap.
+- Informasi progres proyek terlambat diterima.
+- Dokumentasi lapangan tidak terorganisasi.
+- Stok material tidak sesuai kondisi aktual.
+- Transaksi material tidak memiliki histori yang jelas.
+- Pembagian tugas tidak transparan.
+- Approval dilakukan melalui komunikasi yang tidak terstruktur.
+- Anggaran dan pengeluaran sulit dibandingkan.
+- Manager tidak memiliki satu tempat untuk memahami kondisi seluruh proyek.
+
+## 1.4 Product Principles
+
+Semua keputusan teknis wajib mengikuti prinsip:
+
+- Mobile-first experience.
+- Modular architecture.
+- Secure by default.
+- Role-based access.
+- Project-scoped access.
+- Single source of truth.
+- Auditability.
+- Data consistency.
+- Scalable feature boundaries.
+- Simple user experience.
+
+---
+
+# PART 2 — USER, ROLE & PERMISSION ARCHITECTURE
+
+## 2.1 Roles
+
+Role utama:
+
+| Role | Scope |
+|---|---|
+| Owner / Director | Company-wide |
+| Super Admin | System-wide administration |
+| Manager | Operational oversight |
+| Project Manager | Assigned projects |
+| Supervisor | Assigned projects |
+| Logistics | Inventory and assigned projects |
+| Finance | Financial operations |
+| Designer | Design and assigned projects |
+| Worker | Personal attendance and assigned tasks |
+
+## 2.2 RBAC Requirements
+
+Terapkan kombinasi:
+
+1. Role-based permissions.
+2. Project membership.
+3. Data ownership.
+4. Record-level authorization.
+
+Permission dasar:
+
+- View.
+- Create.
+- Update.
+- Delete.
+- Approve.
+- Export.
+- Manage.
+
+Contoh:
+
+- Tukang hanya dapat melihat jadwal, tugas, dan informasi proyek yang ditugaskan kepadanya.
+- Pengawas hanya dapat membuat laporan untuk proyek yang menjadi tanggung jawabnya.
+- Logistik dapat mengelola stok sesuai gudang atau lokasi yang menjadi tanggung jawabnya.
+- Project Manager dapat menyetujui permintaan sesuai proyek yang dikelolanya.
+- Finance dapat melihat dan memproses data keuangan sesuai kewenangan.
+- Manager dapat memantau data operasional sesuai hak akses.
+- Super Admin dapat mengelola konfigurasi sistem.
+
+Jangan mengandalkan conditional rendering frontend sebagai satu-satunya lapisan keamanan.
+
+Setiap operasi harus diperiksa di server dan database.
+
+## 2.3 Role Assignment
+
+- User tidak dapat menentukan role sendiri.
+- Admin mengundang dan mengaktifkan akun.
+- User dapat memiliki role global.
+- User dapat memiliki penugasan atau role tambahan pada proyek tertentu.
+- Role assignment harus dapat dicabut.
+- Setiap perubahan role dicatat dalam audit log.
+
+---
+
+# PART 3 — AUTHENTICATION & ONBOARDING
+
+## 3.1 Authentication
+
+Gunakan:
+
+Supabase Auth + Google OAuth.
+
+Alur:
+
+1. User memilih Continue with Google.
+2. Google mengautentikasi user.
+3. Supabase memproses OAuth callback.
+4. Backend memeriksa identitas dan email terverifikasi sesuai kebijakan provider.
+5. Backend mencocokkan identitas dengan daftar undangan.
+6. Backend memeriksa status aktif user.
+7. User diarahkan ke onboarding atau dashboard.
+
+Penting:
+
+Google Account tidak selalu menggunakan alamat Gmail. Jangan menggunakan pemeriksaan `endsWith("@gmail.com")` untuk menentukan apakah akun valid.
+
+Gunakan proses undangan dan daftar pengguna yang diotorisasi.
+
+## 3.2 User Onboarding
+
+Form onboarding:
+
+- Display name.
+- Username.
+- Phone number.
+- Profile photo.
+- Department information.
+- Basic user preferences.
+
+Role, permission, dan akses proyek ditetapkan Admin.
+
+Status akun:
+
+- Invited.
+- Active.
+- Suspended.
+- Deactivated.
+
+## 3.3 Authentication Security
+
+- Validasi session di server.
+- Lindungi private routes.
+- Tangani expired session.
+- Tangani OAuth error.
+- Terapkan logout.
+- Jangan menyimpan credential sensitif di localStorage.
+- Gunakan mekanisme session yang direkomendasikan Supabase SSR.
+- Cegah user yang belum aktif mengakses data internal.
+
+---
+
+# PART 4 — APPLICATION ROUTE & NAVIGATION STRUCTURE
+
+Gunakan Next.js App Router.
+
+Rekomendasi route:
+
+## Authentication
+
+- `/login`
+- `/auth/callback`
+- `/onboarding`
+- `/access-denied`
+
+## Workspace
+
+- `/dashboard`
+- `/notifications`
+- `/profile`
+
+## Team
+
+- `/team`
+- `/team/[id]`
+- `/team/attendance`
+- `/team/leave-requests`
+
+## Projects
+
+- `/projects`
+- `/projects/new`
+- `/projects/[projectId]`
+- `/projects/[projectId]/tasks`
+- `/projects/[projectId]/timeline`
+- `/projects/[projectId]/progress`
+- `/projects/[projectId]/materials`
+- `/projects/[projectId]/team`
+- `/projects/[projectId]/documents`
+- `/projects/[projectId]/issues`
+- `/projects/[projectId]/finance`
+- `/projects/[projectId]/activity`
+
+## Attendance
+
+- `/attendance`
+- `/attendance/check-in`
+- `/attendance/history`
+- `/attendance/corrections`
+
+## Inventory
+
+- `/inventory`
+- `/inventory/items`
+- `/inventory/transactions`
+- `/inventory/stock-opname`
+- `/inventory/locations`
+- `/inventory/material-requests`
+
+## Progress
+
+- `/progress`
+- `/progress/new`
+- `/progress/[reportId]`
+
+## Operations
+
+- `/tasks`
+- `/approvals`
+- `/finance`
+- `/procurement`
+- `/vendors`
+- `/documents`
+- `/issues`
+- `/reports`
+
+## Administration
+
+- `/settings`
+- `/settings/users`
+- `/settings/roles`
+- `/settings/departments`
+- `/settings/attendance`
+- `/settings/notifications`
+- `/admin/audit-logs`
+
+Semua route harus dilindungi sesuai izin.
+
+Jangan membuat route yang memberikan akses data lebih luas daripada permission user.
+
+---
+
+# PART 5 — DATABASE ARCHITECTURE
+
+Gunakan PostgreSQL melalui Supabase.
+
+Gunakan foreign keys, constraints, indexes, timestamps, dan relational integrity secara tepat.
+
+Buat database migration untuk seluruh perubahan schema.
+
+Berikut entitas inti yang perlu diperhitungkan.
+
+## 5.1 User & Organization
+
+- `profiles`
+- `departments`
+- `roles`
+- `permissions`
+- `role_permissions`
+- `user_roles`
+- `user_invitations`
+
+Profil harus terhubung dengan `auth.users`.
+
+## 5.2 Project Management
+
+- `projects`
+- `project_members`
+- `project_milestones`
+- `tasks`
+- `task_assignees`
+- `task_comments`
+- `task_attachments`
+
+## 5.3 Attendance
+
+- `attendance_records`
+- `attendance_corrections`
+- `leave_requests`
+- `overtime_records`
+- `attendance_locations` jika dipisahkan dari attendance record.
+
+Data absensi dapat mencakup:
+
+- User ID.
+- Project ID.
+- Check-in timestamp.
+- Check-out timestamp.
+- Latitude.
+- Longitude.
+- Attendance method.
+- GPS accuracy bila tersedia.
+- Status.
+- Notes.
+- Approval reference.
+
+Lokasi harus direkam ketika tindakan absensi dilakukan, bukan melalui pemantauan lokasi terus-menerus.
+
+## 5.4 Inventory
+
+- `material_categories`
+- `material_items`
+- `stock_locations`
+- `inventory_transactions`
+- `stock_opname_sessions`
+- `stock_opname_items`
+- `material_requests`
+- `material_request_items`
+
+Konsep wajib:
+
+Gunakan transaction ledger sebagai sumber riwayat perubahan stok.
+
+Jenis transaksi:
+
+- IN.
+- OUT.
+- TRANSFER.
+- ADJUSTMENT.
+
+Stok aktual harus konsisten dengan transaksi yang telah disetujui.
+
+Jangan membiarkan perubahan stok langsung tanpa histori transaksi.
+
+Untuk operasi stok yang membutuhkan konsistensi, gunakan transaksi database atau PostgreSQL RPC yang aman terhadap concurrent updates.
+
+## 5.5 Progress Monitoring
+
+- `progress_reports`
+- `progress_photos`
+- `progress_report_items`
+- `project_issues`
+
+Setiap laporan harus memiliki:
+
+- Project ID.
+- Task atau work item terkait.
+- User pembuat.
+- Report date.
+- Progress percentage.
+- Description.
+- Worker count jika dibutuhkan.
+- Material usage bila dicatat.
+- Status.
+- Review note.
+- Approval history.
+
+## 5.6 Finance
+
+- `project_budgets`
+- `budget_items`
+- `expenses`
+- `expense_categories`
+- `cash_advances`
+- `vendor_invoices`
+- `payments`
+
+Pisahkan nilai rencana anggaran dan nilai realisasi.
+
+Jangan menimpa nilai anggaran awal ketika terjadi perubahan. Perubahan anggaran harus memiliki histori dan approval.
+
+## 5.7 Procurement
+
+- `vendors`
+- `purchase_requests`
+- `purchase_request_items`
+- `purchase_orders`
+- `purchase_order_items`
+
+## 5.8 Approval
+
+- `approval_requests`
+- `approval_steps`
+- `approval_actions`
+
+Approval harus menyimpan:
+
+- Requester.
+- Approver.
+- Related entity.
+- Status.
+- Timestamp.
+- Notes.
+- Decision history.
+
+## 5.9 Documents & Notifications
+
+- `documents`
+- `document_versions`
+- `notifications`
+- `notification_preferences`
+
+## 5.10 Audit
+
+- `audit_logs`
+
+Audit log minimal mencatat:
+
+- Actor user.
+- Action.
+- Entity.
+- Entity ID.
+- Timestamp.
+- Before/after values jika relevan.
+- Request context yang aman untuk disimpan.
+
+Jangan memasukkan token, password, atau secret ke audit log.
+
+## 5.11 Database Design Deliverables
+
+Sebelum migration dibuat, dokumentasikan:
+
+1. Entity Relationship Diagram.
+2. Table definitions.
+3. Field types.
+4. Foreign key relationships.
+5. Unique constraints.
+6. Check constraints.
+7. Indexing strategy.
+8. Delete/update behavior.
+9. RLS policy matrix.
+10. Data retention considerations.
+
+Jangan membuat seluruh tabel tanpa kebutuhan relasi yang jelas. Gunakan struktur yang dapat berkembang tanpa overengineering.
+
+---
+
+# PART 6 — BUSINESS WORKFLOWS
+
+## 6.1 Attendance Workflow
+
+User → Select project → Check-in → Validate permission and attendance rules → Record timestamp and location → Check-out → Daily summary.
+
+Kriteria:
+
+- Check-in tidak boleh dibuat ganda untuk sesi kerja yang sama.
+- Check-out harus terhubung dengan sesi check-in.
+- Koreksi harus melalui approval.
+- Lokasi yang ditolak browser harus menghasilkan pesan yang jelas.
+- Offline submission harus memiliki status menunggu sinkronisasi.
+- Sinkronisasi tidak boleh membuat transaksi absensi ganda.
+
+QR attendance dapat disediakan sebagai metode tambahan yang dapat diaktifkan berdasarkan konfigurasi.
+
+Jangan menjanjikan anti-spoofing GPS yang tidak dapat dijamin oleh browser.
+
+## 6.2 Material Request Workflow
+
+Pengawas membuat permintaan material.
+
+Data:
+
+- Project.
+- Requested item.
+- Quantity.
+- Unit.
+- Required date.
+- Description.
+- Attachment jika dibutuhkan.
+
+Alur:
+
+Pengawas → Submitted → Project Manager Approval → Logistics Verification → Stock Availability → Material Issue → Receipt Confirmation → Completed.
+
+Kondisi penolakan dan revisi harus didukung.
+
+## 6.3 Stock Opname Workflow
+
+1. Logistik membuka sesi opname.
+2. Memilih lokasi gudang.
+3. Mengambil snapshot data sistem sesuai aturan transaksi.
+4. Menghitung stok fisik.
+5. Memasukkan hasil per item.
+6. Sistem menghitung selisih.
+7. Logistik mengirim hasil.
+8. Approver melakukan review.
+9. Adjustment dibuat melalui transaksi.
+10. Hasil dan approval tersimpan.
+
+Jangan mengubah saldo stok ketika sesi masih berupa draft.
+
+## 6.4 Progress Reporting Workflow
+
+Pengawas:
+
+1. Memilih proyek.
+2. Memilih pekerjaan.
+3. Mengisi persentase progres.
+4. Menulis laporan.
+5. Mengisi kondisi lapangan.
+6. Mengunggah foto.
+7. Mengirim laporan.
+
+Project Manager:
+
+1. Memeriksa laporan.
+2. Melakukan approve atau meminta revisi.
+3. Memberi catatan.
+4. Riwayat laporan tetap tersedia.
+
+Jangan menganggap persentase progres otomatis sebagai progres keseluruhan proyek tanpa metode agregasi yang telah disepakati.
+
+## 6.5 Project Management Workflow
+
+Project Manager:
+
+1. Membuat proyek.
+2. Mengatur detail proyek.
+3. Menetapkan anggota.
+4. Membuat milestone.
+5. Membuat pekerjaan.
+6. Menentukan penanggung jawab.
+7. Menetapkan prioritas dan deadline.
+8. Memantau progres.
+9. Menutup proyek setelah seluruh persyaratan selesai.
+
+Task status:
+
+- To Do.
+- In Progress.
+- Review.
+- Completed.
+- Blocked.
+
+## 6.6 Finance Workflow
+
+- Budget preparation.
+- Budget approval.
+- Expense submission.
+- Expense approval.
+- Expense recording.
+- Payment status.
+- Project financial summary.
+- Budget versus actual reporting.
+
+Jangan mencampur permintaan pengeluaran dengan pengeluaran yang sudah benar-benar dibayarkan.
+
+---
+
+# PART 7 — API AND SERVICE ARCHITECTURE
+
+Gunakan modular service layer.
+
+Pisahkan:
+
+- UI layer.
+- Domain logic.
+- Validation layer.
+- Server-side service.
+- Database access.
+- File storage.
+- Notification service.
+
+Untuk setiap modul dokumentasikan:
+
+- Input.
+- Output.
+- Permission required.
+- Validation.
+- Error conditions.
+- Database transaction boundary.
+- Audit requirements.
+
+Gunakan Zod atau validator sejenis untuk validasi input.
+
+Pilih Server Actions, Route Handlers, atau server-side services sesuai kebutuhan. Jangan membuat API endpoint hanya karena semua operasi harus memiliki endpoint tersendiri.
+
+Jangan meletakkan akses rahasia atau operasi privileged di client component.
+
+---
+
+# PART 8 — STORAGE AND FILE MANAGEMENT
+
+Gunakan Supabase Storage.
+
+Kategori file:
+
+- Progress photos.
+- Profile photos.
+- Project documents.
+- Design files.
+- Approval attachments.
+- Transaction proofs.
+
+Ketentuan:
+
+- Gunakan private buckets untuk data internal.
+- Akses menggunakan signed URLs.
+- Validasi MIME type.
+- Batasi ukuran file.
+- Validasi ekstensi dan konten file.
+- Gunakan penamaan path yang konsisten.
+- Jangan percaya nama file dari browser.
+- Gunakan image compression dan resize bila sesuai.
+- Simpan metadata file dalam database.
+- Jangan menghapus file permanen tanpa memeriksa relasi dan aturan retention.
+
+Untuk mobile, upload foto harus mudah dilakukan melalui kamera atau galeri.
+
+---
+
+# PART 9 — MOBILE-FIRST UI/UX SPECIFICATION
+
+Mobile bukan hanya versi desktop yang diperkecil. Desain mobile harus menjadi pengalaman utama bagi pengguna lapangan.
+
+## 9.1 Design Language
+
+Style:
+Minimalist Corporate + Premium SaaS + Modern Architecture.
+
+Palette:
+
+| Token | Hex |
+|---|---|
+| Ink | #202923 |
+| Canvas | #F4F5F1 |
+| Surface | #FFFFFF |
+| Sage | #A8B79F |
+| Clay | #C47B52 |
+| Muted Blue | #8FA8BB |
+
+Typography:
+
+- Manrope untuk heading.
+- DM Sans atau Inter untuk body.
+
+## 9.2 Mobile Navigation
+
+Gunakan:
+
+- Bottom navigation untuk menu yang sering digunakan.
+- Slide-in drawer untuk menu tambahan.
+- Active state yang jelas.
+- Label yang ringkas.
+- Navigasi berbeda berdasarkan role.
+
+Contoh navigasi pekerja:
+
+- Home.
+- Tugas.
+- Absensi.
+- Profil.
+
+Contoh navigasi Manager:
+
+- Home.
+- Proyek.
+- Tim.
+- Approval.
+- Profil.
+
+Contoh navigasi Logistik:
+
+- Home.
+- Stok.
+- Permintaan.
+- Riwayat.
+- Profil.
+
+## 9.3 Responsive Requirements
+
+Uji minimum viewport:
+
+- 320px.
+- 360px.
+- 375px.
+- 390px.
+- 430px.
+- 768px.
+- 1024px.
+- 1440px.
+
+Persyaratan:
+
+- No horizontal overflow.
+- Touch target sekitar 44px atau lebih.
+- Mobile forms mudah digunakan.
+- Bottom navigation memperhatikan safe area.
+- Table menggunakan mobile-friendly representation.
+- Card dapat menjadi horizontal scroll jika sesuai.
+- Dialog tidak melampaui viewport.
+- Keyboard tidak menutupi form penting.
+- Gambar dan dokumentasi tidak menyebabkan layout shift.
+- Tidak ada fungsi penting yang hanya tersedia melalui hover.
+
+## 9.4 Animation & Motion Specification
+
+Motion language: Subtle, smooth, natural, premium.
+
+Gunakan:
+- Fade + translate entrance.
+- Blur-to-clear transition.
+- Drawer slide.
+- Soft overlay blur.
+- Progress transition.
+- Micro-interaction.
+- Loading skeleton.
+- Smooth page state transition.
+
+Ketentuan:
+- Utamakan transform dan opacity.
+- Hindari animasi layout berat.
+- Blur hanya untuk elemen yang memang membutuhkannya.
+- Hindari efek blur berat pada daftar panjang.
+- Gunakan motion yang ringan pada perangkat mobile.
+- Hormati prefers-reduced-motion.
+- Tidak memaksa animasi pada seluruh komponen.
+
+---
+
+# PART 10 — SECURITY AND PRIVACY
+
+## 10.1 RLS
+
+Terapkan Row Level Security pada semua tabel sensitif.
+
+Dokumentasikan policy untuk setiap tabel.
+
+Periksa:
+- SELECT.
+- INSERT.
+- UPDATE.
+- DELETE.
+
+Validasi berdasarkan:
+
+- Authenticated user.
+- Active user status.
+- Role.
+- Project membership.
+- Ownership.
+- Approval responsibility.
+
+Jangan hanya menggunakan filter frontend untuk mengamankan query.
+
+## 10.2 Storage Security
+
+Storage policy harus memeriksa hak akses proyek dan dokumen.
+
+Pengguna hanya dapat mengakses file yang memang boleh dilihatnya.
+
+## 10.3 Audit Trail
+
+Catat perubahan penting:
+
+- Role changes.
+- Attendance corrections.
+- Stock adjustments.
+- Expense approvals.
+- Project modifications.
+- Progress approvals.
+- Permission changes.
+
+## 10.4 Operational Security
+
+- Secret tidak pernah dikirim ke client.
+- Environment variable harus terdokumentasi.
+- Gunakan HTTPS pada production.
+- Lindungi privileged operations.
+- Validasi file upload.
+- Batasi akses data sensitif.
+- Hindari data pribadi di log yang tidak diperlukan.
+
+---
+
+# PART 11 — OFFLINE AND FIELD CONDITIONS
+
+Sistem harus mempertimbangkan lokasi lapangan yang memiliki koneksi internet tidak stabil.
+
+Prioritas offline:
+
+1. Draft progress report.
+2. Draft material request.
+3. Draft attendance action dengan status pending synchronization jika kebijakan absensi mengizinkan.
+4. Foto yang menunggu upload.
+
+Gunakan mekanisme local persistence yang sesuai, seperti IndexedDB.
+
+Persyaratan:
+
+- Gunakan UUID/idempotency key untuk mencegah duplikasi.
+- Beri indikator offline.
+- Beri status antrean sinkronisasi.
+- Beri status gagal upload.
+- Sediakan retry.
+- Jangan menyatakan laporan terkirim sebelum server mengonfirmasi.
+- Periksa konflik data ketika sinkronisasi.
+
+Buat batasan yang jelas antara data lokal dan data yang sudah tersimpan di server.
+
+---
+
+# PART 12 — NOTIFICATIONS
+
+Jenis notifikasi:
+
+- New task assignment.
+- Task deadline.
+- Project update.
+- Progress report submitted.
+- Progress report revision.
+- Material request submitted.
+- Material request approved.
+- Low stock.
+- Approval pending.
+- Attendance issue.
+- Expense approval.
+- System announcement.
+
+Setiap notifikasi harus memiliki:
+
+- Recipient.
+- Type.
+- Title.
+- Message.
+- Related entity.
+- Created timestamp.
+- Read timestamp.
+- Action destination.
+
+Hindari mengirimkan notifikasi ganda dari satu event.
+
+Pertimbangkan in-app notifications sebagai dasar, lalu email atau push notification sebagai pengembangan lanjutan.
+
+---
+
+# PART 13 — REPORTING AND ANALYTICS
+
+Laporan harus berasal dari data transaksi dan aktivitas yang valid.
+
+Contoh:
+
+Attendance:
+- Total hadir.
+- Total tidak hadir.
+- Keterlambatan.
+- Jam lembur.
+- Rekap per karyawan dan proyek.
+
+Project:
+- Status proyek.
+- Progress berdasarkan aturan agregasi.
+- Task completed.
+- Overdue tasks.
+- Blocked tasks.
+
+Inventory:
+- Opening balance.
+- Stock in.
+- Stock out.
+- Transfer.
+- Adjustment.
+- Closing balance.
+
+Finance:
+- Budget.
+- Approved expenses.
+- Actual expenditure.
+- Pending expenses.
+- Remaining budget.
+
+Sediakan filter berdasarkan:
+
+- Date range.
+- Project.
+- Employee.
+- Department.
+- Status.
+
+---
+
+# PART 14 — TESTING STRATEGY
+
+Gunakan beberapa tingkat testing:
+
+## Unit Testing
+Untuk business logic, validation, calculation, permission utility.
+
+## Integration Testing
+Untuk database service, workflow, dan transaksi.
+
+## End-to-End Testing
+Untuk alur:
+- Login.
+- Onboarding.
+- Attendance.
+- Project creation.
+- Material request.
+- Stock opname.
+- Progress reporting.
+- Approval.
+
+## Responsive Testing
+Uji navigasi, form, table, dashboard, dan upload pada viewport mobile dan desktop.
+
+## Security Testing
+Periksa:
+- RLS policy.
+- Unauthorized access.
+- Cross-project access.
+- Privilege escalation.
+- Storage access.
+- Invalid input.
+
+Setiap bug yang diperbaiki harus memiliki regression test bila memungkinkan.
+
+---
+
+# PART 15 — PERFORMANCE
+
+Targetkan pengalaman yang cepat dan stabil.
+
+Perhatikan:
+
+- Lazy loading.
+- Dynamic imports jika relevan.
+- Image optimization.
+- Pagination.
+- Query optimization.
+- Proper indexing.
+- Avoid N+1 queries.
+- Loading skeleton.
+- Debounced search.
+- Avoid unnecessary re-render.
+- Reduce expensive backdrop filters on mobile.
+- Minimize JavaScript payload.
+- Prevent layout shift.
+
+Jangan mengambil semua histori transaksi sekaligus. Gunakan pagination atau mekanisme data loading bertahap.
+
+---
+
+# PART 16 — DEPLOYMENT AND ENVIRONMENT
+
+Environment minimum:
+
+- Local development.
+- Staging.
+- Production.
+
+Dokumentasikan:
+
+- Supabase project configuration.
+- Google OAuth configuration.
+- Redirect URLs.
+- Environment variables.
+- Database migrations.
+- Storage policies.
+- Vercel environment.
+- Backup strategy.
+- Release procedure.
+- Rollback procedure.
+
+Jangan melakukan migration destructive pada production tanpa backup dan rencana rollback yang disetujui.
+
+Buat `.env.example` tanpa secret asli.
+
+---
+
+# PART 17 — REQUIRED DOCUMENTATION OUTPUT
+
+Buat folder `/docs` dengan dokumen:
+
+1. `PRODUCT_REQUIREMENTS.md`
+2. `TECHNICAL_ARCHITECTURE.md`
+3. `DATABASE_SCHEMA.md`
+4. `DATABASE_RELATIONSHIPS.md`
+5. `RBAC_PERMISSION_MATRIX.md`
+6. `USER_FLOWS.md`
+7. `BUSINESS_WORKFLOWS.md`
+8. `API_AND_SERVICE_DESIGN.md`
+9. `MOBILE_UI_UX_SPEC.md`
+10. `SECURITY_AND_RLS.md`
+11. `TESTING_STRATEGY.md`
+12. `DEPLOYMENT_GUIDE.md`
+13. `CHANGELOG.md`
+14. `KNOWN_ISSUES.md`
+
+Tambahkan Mermaid diagrams untuk:
+
+- System architecture.
+- Authentication flow.
+- Attendance flow.
+- Material request flow.
+- Stock opname flow.
+- Progress approval flow.
+- ERD.
+- Deployment topology.
+
+Semua dokumen harus mencerminkan implementasi aktual. Jika kode berubah, dokumentasi terkait juga harus diperbarui.
+
+---
+
+# PART 18 — IMPLEMENTATION CONTROL
+
+Gunakan tahapan:
+
+PHASE 0:
+Repository audit dan technical planning.
+
+PHASE 1:
+Design system, application shell, responsive navigation.
+
+PHASE 2:
+Authentication, profiles, RBAC, and onboarding.
+
+PHASE 3:
+Employee, project, and task management.
+
+PHASE 4:
+Attendance.
+
+PHASE 5:
+Inventory and material requests.
+
+PHASE 6:
+Progress reporting and approvals.
+
+PHASE 7:
+Finance and supporting modules.
+
+PHASE 8:
+Reporting, testing, security, and deployment.
+
+Setiap fase harus memiliki:
+- Objective.
+- Scope.
+- Dependencies.
+- Files affected.
+- Database impact.
+- Tests.
+- Acceptance criteria.
+- Known limitations.
+
+Jangan menyatakan fase selesai hanya karena halaman sudah dapat dibuka.
+
+---
+
+# FINAL REQUIREMENTS
+
+Mulailah dengan memeriksa repository.
+
+Selanjutnya:
+
+1. Buat audit report.
+2. Identifikasi bagian yang sudah ada dan yang belum.
+3. Hasilkan dokumen teknis di folder `/docs`.
+4. Bandingkan implementasi saat ini dengan requirement.
+5. Susun prioritas dan dependency.
+6. Implementasikan perubahan secara bertahap.
+7. Jalankan test setiap fase.
+8. Perbarui dokumentasi.
+
+Apabila ada konflik antara rancangan dokumen dan kondisi repository, jangan langsung menghapus atau mengganti implementasi. Jelaskan perbedaannya, rekomendasikan solusi, dan lakukan perubahan secara terkontrol.
+
+Dokumen ini menjadi standar teknis utama untuk pengembangan Ruang Reka hingga production launch.

@@ -1,0 +1,16 @@
+{
+  "name": "RUANG REKA — One Workspace. Every Progress.",
+  "short_name": "RUANG REKA",
+  "description": "Platform manajemen operasional terintegrasi untuk tim kantor dan lapangan.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F5F1",
+  "theme_color": "#202923",
+  "icons": [
+    {
+      "src": "/src/assets/images/ruang_reka_arch_hero_1797054225073.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    }
+  ]
+}
