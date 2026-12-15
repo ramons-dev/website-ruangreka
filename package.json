@@ -42,3 +42,6 @@
     "@types/express": "^4.17.21"
   }
 }
+
+bun install
+bun run dev
